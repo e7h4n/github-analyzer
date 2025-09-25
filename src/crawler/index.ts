@@ -29,14 +29,22 @@ async function main() {
     let hasMore = true;
     let totalAnalyzed = 0;
     let totalSaved = 0;
+    const maxProjects = 10; // Test with 10 projects
 
-    while (hasMore && page <= 10) { // Limit to 10 pages for safety
+    while (hasMore && page <= 10 && totalAnalyzed < maxProjects) { // Limit to 10 pages for safety
       logger.info(`Processing page ${page}`);
 
       const { repositories, hasMore: more } = await githubClient.searchActiveRepositories(page);
       hasMore = more;
 
       for (const repo of repositories) {
+        // Stop if we've analyzed enough projects
+        if (totalAnalyzed >= maxProjects) {
+          logger.info(`Reached limit of ${maxProjects} projects`);
+          hasMore = false;
+          break;
+        }
+
         try {
           // Check if we've already analyzed this repo recently
           const existingRepo = await prisma.repository.findUnique({

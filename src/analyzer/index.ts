@@ -107,16 +107,14 @@ async function analyzeRepositories() {
     });
 
     // Save analysis summary
-    await prisma.$executeRaw`
-      INSERT INTO CrawlJob (id, type, status, data, completedAt)
-      VALUES (
-        ${crypto.randomUUID()},
-        'analysis_summary',
-        'completed',
-        ${JSON.stringify(stats)},
-        ${new Date()}
-      )
-    `;
+    await prisma.crawlJob.create({
+      data: {
+        type: 'analysis_summary',
+        status: 'completed',
+        data: JSON.stringify(stats),
+        completedAt: new Date(),
+      },
+    });
 
     logger.info('');
     logger.info('Analysis complete!');

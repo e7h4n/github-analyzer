@@ -1,5 +1,5 @@
 import logger from '../utils/logger.js';
-import { differenceInMilliseconds, addHours } from 'date-fns';
+// import { differenceInMilliseconds, addHours } from 'date-fns';
 
 export interface RateLimit {
   limit: number;
@@ -12,7 +12,7 @@ export class AdaptiveRateLimiter {
   private lastRateLimit: RateLimit | null = null;
   private requestsPerSecond = 1; // Start conservative
   private lastRequestTime = 0;
-  private burstSize = 5; // Allow burst of requests
+  // private burstSize = 5; // Allow burst of requests
   private minDelayMs = 100; // Minimum delay between requests
   private maxDelayMs = 10000; // Maximum delay between requests
 
@@ -94,6 +94,13 @@ export class AdaptiveRateLimiter {
 
         // Check if it's a rate limit error
         if (error.status === 403 || error.status === 429) {
+          // Check if it's a specific API limitation (not general rate limit)
+          const errorMessage = error.message?.toLowerCase() || '';
+          if (errorMessage.includes('history') || errorMessage.includes('contributor list') || errorMessage.includes('too large')) {
+            logger.warn(`API limitation for this repository: ${error.message}`);
+            throw error; // Don't retry, this won't change
+          }
+
           const retryAfter = error.response?.headers?.['retry-after'];
           delay = retryAfter ? parseInt(retryAfter) * 1000 : delay * backoffMultiplier;
 

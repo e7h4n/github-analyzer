@@ -11,7 +11,7 @@
   "scripts": {
     "dev": "tsx src/index.ts",
     "build": "tsc",
-    "start": "node dist/index.js",
+    "start": "tsx run.ts",
     "crawler": "tsx src/crawler/index.ts",
     "crawler:continuous": "tsx src/crawler/continuous-crawler.ts",
     "crawler:fresh": "tsx src/crawler/continuous-crawler.ts --fresh",
@@ -19,7 +19,11 @@
     "test": "vitest",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "run": "tsx run.ts",
+    "run:test": "tsx run.ts test",
+    "run:continuous": "tsx run.ts continuous",
+    "run:search": "tsx run.ts search"
   },
   "keywords": [
     "github",

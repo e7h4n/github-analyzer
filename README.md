@@ -1,15 +1,18 @@
-# GitHub Analyzer
+# GitHub Repository Analyzer
+
+一个用于爬取和分析 GitHub 仓库的工具，专注于分析有 2-5 个贡献者的活跃项目。
 
 A crawler and analyzer for GitHub projects that identifies and analyzes active repositories with 2-5 contributors.
 
-## Features
+## 功能特性 Features
 
-- 🔍 Crawls GitHub repositories updated within the last 30 days
-- 👥 Filters projects with 2-5 active contributors
-- 📊 Analyzes commit patterns and contribution statistics
-- 💾 Stores data in PostgreSQL/SQLite for further analysis
-- 🚀 Rate-limited and respectful of GitHub API limits
-- 📈 Provides insights into small team collaboration patterns
+- 🔍 **智能搜索** Crawls GitHub repositories with customizable queries
+- 🚦 **自适应速率限制** Adaptive rate limiting to avoid API limits
+- 💾 **断点续传** Checkpoint support for resuming interrupted crawls
+- 📊 **进度跟踪** Real-time progress tracking and statistics
+- 🔄 **持续爬取** Continuous crawling mode for long-running operations
+- 👥 **贡献者分析** Analyzes repositories with 2-5 active contributors
+- 📈 **数据分析** Provides insights into commit patterns and team dynamics
 
 ## Prerequisites
 
@@ -43,25 +46,58 @@ npm run db:generate
 npm run db:migrate
 ```
 
-## Usage
+## 使用方法 Usage
 
-### Run the crawler
+### 快速开始 Quick Start
+
 ```bash
-npm run crawler
+# 测试模式 - 快速测试爬虫功能
+npm run test
+
+# 搜索模式 - 使用默认查询
+npm start
+
+# 自定义搜索
+npm start search "language:python stars:>500" 10
 ```
 
-### Run the analyzer
+### 运行模式 Run Modes
+
+#### 1. 搜索模式 Search Mode
 ```bash
-npm run analyzer
+# 默认搜索 TypeScript 项目
+npm start
+
+# 自定义查询
+npm start search "language:rust" 5
+
+# 搜索特定条件
+npm start search "language:javascript stars:>1000 pushed:>2024-01-01" 3
 ```
 
-### Development mode
+#### 2. 连续爬取模式 Continuous Mode
 ```bash
+npm run continuous
+```
+
+#### 3. 测试模式 Test Mode
+```bash
+npm run test
+```
+
+### 开发相关 Development
+
+```bash
+# 开发模式
 npm run dev
-```
 
-### View database
-```bash
+# 构建项目
+npm run build
+
+# 类型检查
+npm run typecheck
+
+# 查看数据库
 npm run db:studio
 ```
 
@@ -114,12 +150,18 @@ The system stores:
 - Activity metrics
 - Analysis results
 
-## Rate Limiting
+## API 速率限制 Rate Limiting
 
-The crawler respects GitHub API rate limits:
-- Authenticated: 5,000 requests/hour
-- Implements exponential backoff
-- Queues jobs to stay within limits
+GitHub API 速率限制：
+- **认证用户** Authenticated: 5,000 requests/hour
+- **未认证用户** Unauthenticated: 60 requests/hour
+
+本工具的自适应速率限制系统：
+- 🚦 自动监控 API 配额使用情况
+- 📉 动态调整请求速率（0.2-10 req/sec）
+- ⚠️ 接近限制时自动降速
+- 🔄 支持自动重试和恢复
+- 💾 保留缓冲区（默认保留 100 个请求）
 
 ## Testing
 

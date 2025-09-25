@@ -6,20 +6,19 @@ import { subDays, formatISO } from 'date-fns';
 export class GitHubClient {
   private octokit: Octokit;
   private requestCount = 0;
-  private resetTime = Date.now() + 3600000; // 1 hour from now
 
   constructor() {
     this.octokit = new Octokit({
       auth: config.GITHUB_TOKEN,
       throttle: {
-        onRateLimit: (retryAfter, options: any) => {
+        onRateLimit: (retryAfter: number, options: any) => {
           logger.warn(
             `Request quota exhausted for request ${options.method} ${options.url}`,
           );
           logger.info(`Retrying after ${retryAfter} seconds`);
           return true;
         },
-        onSecondaryRateLimit: (retryAfter, options: any) => {
+        onSecondaryRateLimit: (_retryAfter: number, options: any) => {
           logger.warn(
             `Secondary rate limit hit for ${options.method} ${options.url}`,
           );
@@ -109,7 +108,7 @@ export class GitHubClient {
     }
   }
 
-  async getCommitActivity(owner: string, repo: string) {
+  async getCommitActivity(owner: string, repo: string): Promise<any> {
     try {
       logger.info(`Fetching commit activity for ${owner}/${repo}`);
 

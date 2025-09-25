@@ -1,4 +1,4 @@
-import { Repository, Contributor } from '@prisma/client';
+// import { Repository, Contributor } from '@prisma/client';
 import { GitHubClient } from './github.js';
 import prisma from '../db/client.js';
 import logger from '../utils/logger.js';
@@ -12,11 +12,21 @@ export class RepositoryAnalyzer {
     try {
       logger.info(`Analyzing repository: ${repo.full_name}`);
 
-      // Get contributors
-      const contributors = await this.githubClient.getRepositoryContributors(
-        repo.owner.login,
-        repo.name,
-      );
+      let contributors;
+      try {
+        // Get contributors
+        contributors = await this.githubClient.getRepositoryContributors(
+          repo.owner.login,
+          repo.name,
+        );
+      } catch (error: any) {
+        // If contributors list is too large or unavailable, skip this repo
+        if (error.status === 403 && (error.message?.includes('too large') || error.message?.includes('history'))) {
+          logger.info(`Skipping ${repo.full_name}: contributor list unavailable (${error.message})`);
+          return false;
+        }
+        throw error;
+      }
 
       // Get recent commits to find active contributors
       const recentCommits = await this.githubClient.getRecentCommits(
@@ -31,21 +41,26 @@ export class RepositoryAnalyzer {
           .map(commit => commit.author?.login)
       ).size;
 
+      // Count total commits in the period
+      const totalCommits = recentCommits.length;
+      const minCommits = 5; // Minimum 5 commits in the last 30 days
+
       logger.info(
-        `Repository ${repo.full_name} has ${activeContributors} active contributors`,
+        `Repository ${repo.full_name}: ${activeContributors} active contributors, ${totalCommits} commits in last ${config.ANALYSIS_DAYS_ACTIVE} days`,
       );
 
       // Check if it meets our criteria
       if (
         activeContributors >= config.ANALYSIS_MIN_CONTRIBUTORS &&
-        activeContributors <= config.ANALYSIS_MAX_CONTRIBUTORS
+        activeContributors <= config.ANALYSIS_MAX_CONTRIBUTORS &&
+        totalCommits >= minCommits
       ) {
         logger.info(`Repository ${repo.full_name} meets criteria, saving to database`);
         await this.saveRepository(repo, contributors, recentCommits);
         return true;
       }
 
-      logger.info(`Repository ${repo.full_name} does not meet criteria`);
+      logger.info(`Repository ${repo.full_name} does not meet criteria (need 2-5 contributors and ≥5 commits)`);
       return false;
     } catch (error) {
       logger.error(`Error analyzing repository ${repo.full_name}:`, error);

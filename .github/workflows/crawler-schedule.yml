@@ -1,0 +1,73 @@
+name: Scheduled Crawler
+
+on:
+  schedule:
+    # Run every day at 2 AM UTC
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+
+jobs:
+  scheduled-crawl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma client
+        run: npm run db:generate
+
+      - name: Run continuous crawler
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          GITHUB_TOKEN: ${{ secrets.GH_TOKEN }}
+          CRAWLER_BATCH_SIZE: '100'
+          CRAWLER_MAX_REPOS: '500'
+          ANALYSIS_DAYS_ACTIVE: '30'
+          ANALYSIS_MIN_CONTRIBUTORS: '2'
+          ANALYSIS_MAX_CONTRIBUTORS: '5'
+          LOG_LEVEL: 'info'
+        run: npm run run:continuous
+
+      - name: Database statistics
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          npx tsx -e "
+          import prisma from './src/db/client.js';
+
+          async function stats() {
+            const repos = await prisma.repository.count();
+            const contributors = await prisma.contributor.count();
+            const commits = await prisma.commit.count();
+            const analyses = await prisma.analysis.count();
+
+            console.log('📊 Database Statistics:');
+            console.log(\`  Repositories: \${repos}\`);
+            console.log(\`  Contributors: \${contributors}\`);
+            console.log(\`  Commits: \${commits}\`);
+            console.log(\`  Analyses: \${analyses}\`);
+
+            process.exit(0);
+          }
+
+          stats().catch(console.error);
+          "
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scheduled-crawler-logs
+          path: logs/
+          retention-days: 7

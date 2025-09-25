@@ -29,7 +29,8 @@ export class GitHubAdaptiveClient {
       { representation: 'date' },
     );
 
-    const searchQuery = query || `pushed:>${dateThreshold} stars:>10 archived:false is:public`;
+    // 默认搜索：最近30天有更新的公开仓库，至少10KB大小，至少3颗星
+    const searchQuery = query || `pushed:>${dateThreshold} archived:false is:public size:>=10 stars:>=3`;
 
     return this.rateLimiter.executeWithRetry(async () => {
       logger.info(`Searching repositories with query: ${searchQuery}, page: ${page}`);
@@ -54,10 +55,13 @@ export class GitHubAdaptiveClient {
         `Found ${response.data.items.length} repositories (total: ${response.data.total_count})`,
       );
 
+      const rateLimit = await this.getRateLimit();
+
       return {
         repositories: response.data.items,
         totalCount: response.data.total_count,
         hasMore: response.data.total_count > page * config.CRAWLER_BATCH_SIZE,
+        rateLimit,
       };
     });
   }

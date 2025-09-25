@@ -1,0 +1,141 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model Repository {
+  id            String   @id @default(cuid())
+  githubId      Int      @unique
+  owner         String
+  name          String
+  fullName      String   @unique
+  description   String?
+  language      String?
+  stars         Int      @default(0)
+  forks         Int      @default(0)
+  openIssues    Int      @default(0)
+  watchers      Int      @default(0)
+  size          Int      @default(0)
+  defaultBranch String   @default("main")
+  isPrivate     Boolean  @default(false)
+  isArchived    Boolean  @default(false)
+  isFork        Boolean  @default(false)
+
+  createdAt     DateTime
+  updatedAt     DateTime
+  pushedAt      DateTime
+
+  // Analysis metadata
+  lastAnalyzed  DateTime?
+
+  // Relations
+  contributors  Contributor[]
+  commits       Commit[]
+  analyses      Analysis[]
+
+  @@index([pushedAt])
+  @@index([lastAnalyzed])
+}
+
+model Contributor {
+  id           String   @id @default(cuid())
+  githubId     Int
+  login        String
+  avatarUrl    String?
+  htmlUrl      String
+  type         String   @default("User")
+
+  // Contribution stats for this repo
+  contributions Int     @default(0)
+
+  // Relations
+  repository   Repository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  repositoryId String
+  commits      Commit[]
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([repositoryId, githubId])
+  @@index([repositoryId])
+  @@index([login])
+}
+
+model Commit {
+  id           String   @id @default(cuid())
+  sha          String   @unique
+  message      String
+  authorDate   DateTime
+  authorName   String
+  authorEmail  String
+
+  additions    Int      @default(0)
+  deletions    Int      @default(0)
+  changes      Int      @default(0)
+
+  // Relations
+  repository   Repository  @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  repositoryId String
+  contributor  Contributor? @relation(fields: [contributorId], references: [id])
+  contributorId String?
+
+  createdAt    DateTime @default(now())
+
+  @@index([repositoryId])
+  @@index([authorDate])
+  @@index([contributorId])
+}
+
+model Analysis {
+  id           String   @id @default(cuid())
+
+  // Time range
+  startDate    DateTime
+  endDate      DateTime
+
+  // Metrics
+  totalCommits       Int
+  uniqueContributors Int
+  avgCommitsPerDay   Float
+  activeDays         Int
+  codeChurn          Int      @default(0) // total additions + deletions
+
+  // Contributor distribution
+  topContributorCommits    Int
+  topContributorPercentage Float
+
+  // Activity patterns
+  mostActiveDay      String?  // day of week
+  mostActiveHour     Int?     // hour of day (0-23)
+
+  // Relations
+  repository   Repository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  repositoryId String
+
+  createdAt    DateTime @default(now())
+
+  @@index([repositoryId])
+  @@index([createdAt])
+}
+
+model CrawlJob {
+  id          String   @id @default(cuid())
+  type        String   // "repository", "contributors", "commits"
+  status      String   @default("pending") // pending, processing, completed, failed
+  data        String   // JSON data
+  result      String?  // JSON result
+  error       String?
+  attempts    Int      @default(0)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  completedAt DateTime?
+
+  @@index([status])
+  @@index([type])
+  @@index([createdAt])
+}
